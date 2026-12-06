@@ -1269,41 +1269,392 @@ GPT 可以轻松注意到
 
 
 \subsection{Assembly}
-七、局部有限元怎样生成全局有限元空间？
-我们此前的所有构造都发生在单个单元 \(K\) 上。
+定义 \(g_e^i\) 为第 \(e\) 个单元的第 \(i\)
+个局部节点所对应的全局节点编号。
 
-但求解 PDE 时，需要在整个区域 \(\Omega\) 上建立一个函数空间。
+这就是独热编码one-hot
 
-设网格为：
+现在只是将 \(a\) 替换成 \(g_e^i\)，将 \(b\) 替换成 \(I\)。
+
+所以：
 \[
-    \mathcal T_h=\{K_1,\ldots,K_M\}.
+    \boxed{
+    S_e{}^i{}_I=\delta^{g_e^i}{}_I
+    =
+    \begin{cases}
+        1, & g_e^i=I,    \\
+        0, & g_e^i\ne I.
+    \end{cases}
+    }
 \]
 
-例如使用分片线性元，我们希望构造：
+没有其他复杂的运算。
+5. 为什么我们需要这样转换？
+因为原本的索引操作：
 \[
-    V_h=
-    \left\{
-    v_h\in C(\overline\Omega):
-    v_h|_K\in P_1(K),\quad
-    \forall K\in\mathcal T_h
-    \right\}.
+    \langle\ell_e^i|
+    =\langle L^{g_e^i}|
 \]
 
-如果两个相邻的一维单元共享节点 \(x_i\)，那么该节点的函数值必须相同。
+现在就可以等价地写成张量收缩：
+\[
+    \boxed{
+    \langle\ell_e^i|
+    =S_e{}^i{}_I\langle L^I|.
+    }
+\]
 
-如果两个二维 Lagrange 元共享一条边，那么沿这条边的插值迹必须相同。
+这两个公式完全等价。
 
-对于标准的相容节点布置，共享边上的自由度就可以保证这种一致性。
+区别是前者使用数组索引，后者使用线性代数运算。
 
-这就是局部单元的组装（assembly）。
+7. 我们的最小生成闭包
+所以对于这种标准节点型组装，我们可以把整个过程压缩为四个公式：
+\[
+    \boxed{
+        \begin{aligned}
+            S_e{}^i{}_I
+                       & =\delta^{g_e^i}{}_I,                   \\[6pt]
+            n_I        & =\sum_{e,i}S_e{}^i{}_I,                \\[6pt]
+            T^{Ie}{}_i & =\frac{S_e{}^i{}_I}{n_I},              \\[6pt]
+            \langle L^I|
+                       & =\sum_{e,i}T^{Ie}{}_i\langle\ell_e^i|.
+        \end{aligned}
+    }
+\]
 
-因此，一个局部有限元和一个全局有限元空间并不是同一个概念：
-- 局部元解决单个区域上的多项式构造问题。
-- 全局空间解决不同单元之间如何拼接的问题。
-三次 Hermite 元还可以要求共享节点的导数自由度，从而在一维得到 \(C^1\) 连续的分片三次空间。
+整个过程甚至不需要矩阵求逆，只有指标映射、求和、除法、张量收缩。
+
+最终值得写进 TeX 笔记的就是下面这一组公式：
+\[
+    \boxed{
+        \begin{aligned}
+            M_e{}^i{}_j
+             & =\langle\ell_e^i|p_{ej}\rangle,        \\[6pt]
+            |\phi_{ei}\rangle
+             & =|p_{ej}\rangle(M_e^{-1})^j{}_i,       \\[6pt]
+            S_e{}^i{}_I
+             & =\delta^{g_e^i}{}_I,                   \\[6pt]
+            T^{Ie}{}_i
+             & =\frac{S_e{}^i{}_I}{n_I},              \\[6pt]
+            \langle L^I|
+             & =\sum_{e,i}T^{Ie}{}_i\langle\ell_e^i|, \\[6pt]
+            |\Phi_I|_{K_e}\rangle
+             & =|\phi_{ei}\rangle S_e{}^i{}_I,        \\[6pt]
+            \langle L^I|\Phi_J\rangle
+             & =\delta^I{}_J.
+        \end{aligned}
+    }
+\]
+
+这里默认标准相容的自由度连接规则，每个局部自由度对应一个全局自由度，尚未施加 PDE 边界条件。复杂约束可以推广到一般的 \(S,T\) 线性映射。
+
+至此，FEM 的空间构造部分基本闭合了。
+
+我们从多项式与泛函出发，只增加了网格连接数组 \(g\)，便生成了整个全局有限元空间。剩下的 Error 和 PDE 部分，就不再是基底构造问题，而是函数空间的分析与应用问题了。
+
+8. Assembly 最终闭包
+局部生成理论
+\((K_e,P_e,\Sigma_e)\)\(M_e{}^i{}_j\)\(M_e^{-1}\)\(|\phi_{ei}\rangle\)
+
+网格连接理论
+\(\mathcal T_h,\ g_e^i\)\(S_e{}^i{}_I\)\(T=S^+\)\(\langle L^I|\)
+
+
+全局基底生成
+\(|\Phi_I|_{K_e}\rangle=|\phi_{ei}\rangle S_e{}^i{}_I\)
+全局自然对偶系统
+\(P_h=\operatorname{span}\{|\Phi_I\rangle\}\)\(P_h^*=\operatorname{span}\{\langle L^I|\}\)\(\langle L^I|\Phi_J\rangle=\delta^I{}_J\)
+
+最终值得写进 TeX 笔记的就是下面这一组公式：
 
 
 \subsection{Error}
+2. 引入原函数，生成投影
+现在给定一个足够光滑的原函数：
+\[
+|u\rangle.
+\]
+
+调用我们的全局自然对偶系统：
+\[
+U^I=\langle L^I|u\rangle.
+\]
+
+然后进行重构：
+\[
+I_h|u\rangle
+=|\Phi_I\rangle U^I
+=|\Phi_I\rangle\langle L^I|u\rangle.
+\]
+
+因此全局插值算子就是：
+\[
+\boxed{
+I_h:=|\Phi_I\rangle\langle L^I|.
+}
+\]
+
+对应地，局部插值算子就是：
+\[
+\boxed{
+I_e:=|\phi_{ei}\rangle\langle\ell_e^i|.
+}
+\]
+
+这两个算子做的事情完全相同，只不过一个作用在整个区域，一个作用在单元上。
+
+3. 全局投影和局部投影的关系
+对于我们已经研究过的相容节点有限元，且原函数的自由度满足单元间相容性，有：
+\[
+\boxed{
+(I_hu)|_{K_e}=I_e(u|_{K_e}).
+}
+\]
+
+这是非常重要的关系。
+
+用限制算子表示，定义：
+\[
+R_e:u\mapsto u|_{K_e}.
+\]
+
+那么：
+\[
+\boxed{R_eI_h=I_eR_e.}
+\]
+
+也就是说，先进行全局插值再切出一个单元，与先切出一个单元再进行局部插值，结果一样。
+
+这就是为什么我们可以只分析一个单元上的误差，然后推广到全局。
+4. 定义 Error 算子
+现在我们可以同时定义：
+\[
+\boxed{
+\begin{aligned}
+\varepsilon_h&:=\mathrm{Id}-I_h,\\
+\varepsilon_e&:=\mathrm{Id}-I_e.
+\end{aligned}
+}
+\]
+
+完全展开就是：
+\[
+\boxed{
+\begin{aligned}
+\varepsilon_h
+&=\mathrm{Id}-|\Phi_I\rangle\langle L^I|,\\
+\varepsilon_e
+&=\mathrm{Id}-|\phi_{ei}\rangle\langle\ell_e^i|.
+\end{aligned}
+}
+\]
+
+根据刚刚的交换关系：
+\[
+\begin{aligned}
+R_e\varepsilon_h
+&=R_e(\mathrm{Id}-I_h)\\
+&=R_e-I_eR_e\\
+&=(\mathrm{Id}-I_e)R_e\\
+&=\varepsilon_eR_e.
+\end{aligned}
+\]
+
+所以：
+\[
+\boxed{R_e\varepsilon_h=\varepsilon_eR_e.}
+\]
+
+这就是 Error 部分的第一个核心结论。目前还完全是代数，没有进行任何分析。
+5. 怎么衡量误差？
+现在才引入范数。
+
+如果我们关心原函数和插值函数的函数值差异，那么计算：
+\[
+\boxed{
+\|\varepsilon_hu\|_0^2
+=\int_\Omega|\varepsilon_hu(x)|^2\,dx.
+}
+\]
+
+如果我们关心梯度的差异，那么计算：
+\[
+\boxed{
+|\varepsilon_hu|_1^2
+=\int_\Omega|\nabla\varepsilon_hu(x)|^2\,dx.
+}
+\]
+
+而积分是可以按照网格划分拆开的：
+\[
+\begin{aligned}
+\|\varepsilon_hu\|_0^2
+&=\sum_e\int_{K_e}|\varepsilon_hu|^2\,dx\\
+&=\sum_e\int_{K_e}|\varepsilon_eR_eu|^2\,dx.
+\end{aligned}
+\]
+
+因此：
+\[
+\boxed{
+\|\varepsilon_hu\|_0^2
+=\sum_e\|\varepsilon_eR_eu\|_{0,K_e}^2.
+}
+\]
+
+同理，对于协调的 \(H^1\) 有限元：
+\[
+\boxed{
+|\varepsilon_hu|_1^2
+=\sum_e|\varepsilon_eR_eu|_{1,K_e}^2.
+}
+\]
+
+更一般地，对于分片 Sobolev 半范数：
+\[
+\boxed{
+|\varepsilon_hu|_{m,\mathcal T_h}^2
+=\sum_e|\varepsilon_eR_eu|_{m,K_e}^2.
+}
+\]
+
+到这里，我们已经成功地将全局误差分析化归为局部误差分析。
+6. 来一个完整的一次元例子
+设：
+\[
+\Omega=[0,1],\qquad u(x)=x^2.
+\]
+
+将整个区域均匀划分成 \(N\) 个单元，每个单元长度为：
+\[
+h=\frac1N.
+\]
+
+我们只取其中一个单元：
+\[
+K_e=[a,a+h].
+\]
+
+局部泛函为：
+\[
+\begin{aligned}
+\ell_e^1(u)&=u(a),\\
+\ell_e^2(u)&=u(a+h).
+\end{aligned}
+\]
+
+局部形函数为：
+\[
+\begin{aligned}
+\phi_{e1}(x)&=\frac{a+h-x}{h},\\
+\phi_{e2}(x)&=\frac{x-a}{h}.
+\end{aligned}
+\]
+
+施加误差算子：
+\[
+\begin{aligned}
+\varepsilon_eu(x)
+&=u(x)-\phi_{ei}(x)\ell_e^i(u)\\
+&=x^2-\frac{a+h-x}{h}a^2\\
+&\qquad-\frac{x-a}{h}(a+h)^2.
+\end{aligned}
+\]
+
+化简得到：
+\[
+\boxed{
+\varepsilon_eu(x)=(x-a)(x-a-h).
+}
+\]
+
+观察网格划分如何改变误差
+单元数量 N
+3
+
+
+
+网格大小 h0.3333
+
+最大绝对误差0.027778
+
+L² 误差0.020286
+
+H¹ 半范数误差0.192450
+
+
+
+我们来计算单元上的 \(L^2\) 误差。
+
+令：
+\[
+t=x-a,
+\]
+
+则：
+\[
+\begin{aligned}
+\|\varepsilon_eu\|_{0,K_e}^2
+&=\int_0^h t^2(t-h)^2\,dt\\
+&=\frac{h^5}{30}.
+\end{aligned}
+\]
+
+然后调用刚刚的全局误差公式：
+\[
+\begin{aligned}
+\|\varepsilon_hu\|_0^2
+&=\sum_{e=1}^N\frac{h^5}{30}\\
+&=\frac{Nh^5}{30}\\
+&=\frac{h^4}{30}.
+\end{aligned}
+\]
+
+开平方：
+\[
+\boxed{\|\varepsilon_hu\|_0=\frac{h^2}{\sqrt{30}}.}
+\]
+
+所以我们直接得到了二阶收敛：
+\[
+\|\varepsilon_hu\|_0=O(h^2).
+\]
+
+整个过程甚至还没有调用任何高级分析定理。
+
+7. 我们现在到底要解决什么问题？
+对于 \(u=x^2\)，我们能够直接计算出误差。
+
+但是对于任意函数：
+\[
+u\in H^{k+1}(\Omega),
+\]
+
+我们通常无法精确计算：
+\[
+|\varepsilon_eu|_m.
+\]
+
+于是我们希望找到一个通用的上界：
+\[
+\boxed{
+|\varepsilon_eu|_{m,K_e}
+\le Ch_e^{k+1-m}|u|_{k+1,K_e}.
+}
+\]
+
+一旦局部上界成立，全局上界就可以直接通过 Assembly 的误差求和公式得到。
+
+这才是 Bramble–Hilbert 引理需要出场的地方。
+
+我们现在的逻辑顺序是：
+\(\langle L^I|,\quad|\Phi_I\rangle\)Assembly 的产物\(I_h=|\Phi_I\rangle\langle L^I|\)\(\varepsilon_h=\mathrm{Id}-I_h\)\(R_e\varepsilon_h=\varepsilon_eR_e\)\(|\varepsilon_hu|_{m,\mathcal T_h}^2=\sum_e|\varepsilon_eR_eu|_{m,K_e}^2\)
+以上已经解决，下面是唯一剩余的分析问题如何估计单元上的误差？
+\(|\varepsilon_eu|_{m,K_e}\le\;?\)
+
+我们先理解到这里。注意目前研究的是插值误差，而不是 PDE 数值解的误差。
+
 八、范数和插值误差也有统一生成规律
 前面几乎全部是代数与几何构造。
 
